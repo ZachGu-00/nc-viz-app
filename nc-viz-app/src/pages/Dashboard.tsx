@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ReactECharts from 'echarts-for-react';
+import * as echarts from 'echarts';
 import { Map, Activity, CloudRain, TrendingUp } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -27,6 +28,9 @@ const Dashboard: React.FC<DashboardProps> = () => {
           fetch(`${baseUrl}nc-counties.json`).then(r => r.json()),
           fetch(`${baseUrl}shap_analysis.json`).then(r => r.json())
         ]);
+        // Register the map before any chart can mount. Registering it in an effect
+        // raced with the chart's own first render and could leave the map blank.
+        echarts.registerMap('NC', resGeo);
         setData(resData);
         setGeoJson(resGeo);
         setShapData(resShap);
@@ -285,7 +289,7 @@ const Dashboard: React.FC<DashboardProps> = () => {
            </h2>
            <div className="flex-1 rounded-2xl overflow-hidden bg-slate-50">
               {geoJson && (
-                <MapComponent geoJson={geoJson} option={getMapOption()} onEvents={{ click: onChartClick }} />
+                <MapComponent option={getMapOption()} onEvents={{ click: onChartClick }} />
               )}
            </div>
         </div>
@@ -321,18 +325,9 @@ const KPICard = ({ title, value, trend, isInverse = false }: any) => {
     );
 };
 
-// Helper component to register map
-import * as echarts from 'echarts';
-const MapComponent = ({ geoJson, option, onEvents }: any) => {
-    const chartRef = React.useRef<any>(null);
-    
-    useEffect(() => {
-        if (geoJson) {
-            echarts.registerMap('NC', geoJson);
-        }
-    }, [geoJson]);
-
-    return <ReactECharts ref={chartRef} option={option} onEvents={onEvents} style={{ height: '100%', width: '100%' }} />;
+// The 'NC' map is registered in Dashboard's data loader, before this renders.
+const MapComponent = ({ option, onEvents }: any) => {
+    return <ReactECharts option={option} onEvents={onEvents} style={{ height: '100%', width: '100%' }} />;
 };
 
 const IncomeTrendChart = ({ data }: any) => {
